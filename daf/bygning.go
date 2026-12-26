@@ -170,20 +170,32 @@ var bbrAnvendelse = map[string]string{
 	"999": "Ukendt bygning",
 }
 
-// bbrLivscyklus holds the BBR status codes. BBR's own list is at
-// https://teknik.bbr.dk/kodelister/0/1/0/Livscyklus. The labels were taken from
-// https://datamodel.lifa.dk/element/BBR%202.0/BygningAlleStatusGeoView/BBR,
-// which does not include code 7.
+// bbrLivscyklus is BBR's code list for status, which buildings, cases and
+// other BBR objects share: https://teknik.bbr.dk/kodelister/0/1/0/Livscyklus
 var bbrLivscyklus = map[string]string{
+	"1":  "Start",
 	"2":  "Projekteret",
-	"3":  "Under opførelse",
+	"3":  "Under Opførelse",
+	"4":  "Sagsgrund",
+	"5":  "Oprettet",
 	"6":  "Opført",
+	"7":  "Gældende",
+	"8":  "Godkendt",
 	"9":  "Afsluttet",
 	"10": "Historisk",
 	"11": "Fejlregistreret",
-	"12": "Midlertidig afsluttet",
-	"13": "Delvis afsluttet",
+	"12": "Midlertidig Afsluttet",
+	"13": "Delvis Afsluttet",
 	"14": "Henlagt",
+	"15": "Modtaget",
+	"16": "UnderBehandling",
+	"17": "Fejl",
+	"18": "Udført",
+	"19": "Foreløbig",
+	"20": "BomSagModtaget",
+	"21": "BomSagUnderBehandling",
+	"22": "BomSagFejl",
+	"23": "BomSagUdført",
 }
 
 // WithLabel formats a code with its label, as in "920 (Carport)". A code
