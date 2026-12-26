@@ -89,6 +89,12 @@ adgangsadresseUUID  =  DAR Husnummer.id_lokalId  =  BBR Bygning husnummer
 - **CPR / VUR / SVR** — gated and usually paid.
 - **CVR** — Datafordeler exposes it, but for ad-hoc company lookups [`virkcli`](https://github.com/kaspermunck/virkcli) wraps the dedicated VIRK distribution endpoint more ergonomically.
 
+## Releasing
+
+To publish a version, change the number in `VERSION` and merge it to `main`. The release workflow
+tests, tags, publishes the binaries and updates the Homebrew formula. Don't create tags or GitHub
+releases by hand. If the run fails, re-run its failed jobs. Never reuse a published number.
+
 ## This repository is public
 
 `dafcli` is a standalone tool. Nothing personal or private may enter code, comments, tests, docs,
