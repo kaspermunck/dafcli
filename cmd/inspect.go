@@ -98,12 +98,8 @@ func printInspect(a *daf.Adresse, js []daf.Jordstykke, bs []daf.Bygning, bbrFail
 		fmt.Fprintf(w, "\nBBR_Bygning — %d stk.\n", len(bs))
 	}
 	for _, b := range bs {
-		anvLabel := daf.BBRAnvendelseLabel(b.Anvendelse)
-		anv := b.Anvendelse
-		if anvLabel != "" {
-			anv = fmt.Sprintf("%s (%s)", b.Anvendelse, anvLabel)
-		}
-		fmt.Fprintf(w, "  - bygning %d, anvendelse %s, status %s\n", b.Bygningsnummer, anv, b.Status)
+		fmt.Fprintf(w, "  - bygning %d, anvendelse %s, status %s\n", b.Bygningsnummer,
+			daf.WithLabel(b.Anvendelse, b.AnvendelseTekst), daf.WithLabel(b.Status, b.StatusTekst))
 	}
 
 	fmt.Fprintln(w, "\nEjer + pant: ikke tilgængelig — EJF kræver godkendelse, Tinglysning kører separat.")
