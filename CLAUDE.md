@@ -5,18 +5,18 @@ A CLI for querying Danish grunddata via the Datafordeler GraphQL APIs (Klimadata
 ## Stack
 
 - Go, structured as a cobra CLI
-- `daf/` package: GraphQL client, DAWA client, typed queries per register
+- `daf/` package: GraphQL client, Adressevælger client, typed queries per register
 - `cmd/` package: cobra subcommands
 - Auth via env var `DAF_API_KEY`, with macOS Keychain fallback (service `dafcli` / account `DAF_API_KEY`)
 
 ## CLI commands
 
 ```
-dafcli adresse <text>                       # DAWA address resolution (no auth)
+dafcli adresse <text>                       # address → UUID + coordinates (no auth), matrikel (API key)
 dafcli jordstykke <matrikel> [--ejerlav]    # MAT_Jordstykke; returns BFE via samletFastEjendomLokalId
 dafcli sfe <bfe>                            # MAT_SamletFastEjendom by BFE-nummer
 dafcli bygning --husnummer <UUID>           # BBR_Bygning by access-address UUID
-dafcli inspect <text>                       # one-shot DAWA → MAT → BBR chain
+dafcli inspect <text>                       # one-shot adresse → MAT → BBR chain
 dafcli probe <Type> <field>... [--register MAT|BBR|...]   # schema discovery (introspection blocked)
 ```
 
@@ -49,26 +49,35 @@ are vague.
 ## Cross-register navigation
 
 ```
-DAWA adresse text  →  adgangsadresseUUID  +  matrikelnummer  +  ejerlavskode
+Adressevælger text  →  adgangsadresseUUID  (= DAR Husnummer.id_lokalId)
                                     │
                                     ▼
-                       MAT_Jordstykke (where matrikelnummer eq …)
+                       DAR_Husnummer.jordstykke
+                                    │
+                                    ▼
+                       MAT_Jordstykke (where id_lokalId eq …)
+                                    │
+                                    ├─ matrikelnummer + ejerlavLokalId → MAT_Ejerlav (kode, navn)
                                     │
                                     └─ samletFastEjendomLokalId  =  BFE-nummer
                                                   │
                                                   ▼
                                   MAT_SamletFastEjendom (where id_lokalId eq BFE)
 
-DAWA adgangsadresseUUID  =  DAR Husnummer.id_lokalId  =  BBR Bygning husnummer
+adgangsadresseUUID  =  DAR Husnummer.id_lokalId  =  BBR Bygning husnummer
 ```
 
 ## Endpoints
 
 - GraphQL prod: `https://graphql.datafordeler.dk/<REGISTER>/v2` (REGISTER ∈ {MAT, BBR, DAR, DAGI, EJF, ...})
   - **Versions are retired in place.** `/v1` stopped serving in September 2026 and now returns
-    `404` with an *empty body* — no error payload, nothing to parse. The version segment lives in
-    `daf.graphqlAPIVersion`; bump it there when Datafordeler moves again.
-- DAWA (open): `https://api.dataforsyningen.dk/{adresser, adgangsadresser, jordstykker, ...}`
+    `404` with an *empty body* — no error payload, nothing to parse. `daf.graphqlAPIVersions` lists
+    the versions tried in order on a 404; extend it when Datafordeler moves past the last one.
+- Adressevælger (open): `https://adressevaelger.dk/husnumre/soeg?tekst=…&token=adressevaelger123` and
+  `/husnumre/<UUID>`. The token is a public placeholder. The search is fuzzy, ignores a town given
+  without a postcode, caps at 100 hits and rejects texts over 73 characters. Never trust its first
+  hit; `matchAdresse` decides.
+- DAWA (`api.dataforsyningen.dk`) closed permanently on 1 October 2026.
 - Legacy REST (phasing out 30 June 2026): `https://services.datafordeler.dk/<REGISTER>/...`
 - OAuth2 token (for EJF / certificate auth): `https://auth.datafordeler.dk/realms/distribution/protocol/openid-connect/token`
 

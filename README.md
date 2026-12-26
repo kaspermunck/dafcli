@@ -6,10 +6,10 @@ CLI for [Datafordeler](https://datafordeler.dk) — Klimadatastyrelsens distribu
 
 | Register | Subcommand | Notes |
 |---|---|---|
-| **DAWA** (open, no auth) | `dafcli adresse` | Adresse-tekst → adgangsadresseUUID + matrikel + ejerlav |
+| **Adressevælger** (open) + **DAR** | `dafcli adresse` | Adresse-tekst → adgangsadresseUUID + koordinater (no auth) + matrikel, ejerlav, BFE (API key) |
 | **MAT** (Matriklen2) | `dafcli jordstykke`, `dafcli sfe` | Parcel by matrikelnummer; SFE/BFE lookup |
 | **BBR** | `dafcli bygning` | Buildings by access-address UUID |
-| (all) | `dafcli inspect` | DAWA → MAT → BBR chain in one shot |
+| (all) | `dafcli inspect` | Adresse → MAT → BBR chain in one shot |
 | (all) | `dafcli probe` | Schema discovery — bypasses Datafordeler's introspection block |
 
 **Out of scope** (for now): EJF (gated, OAuth2 + Klimadatastyrelsen approval), DAGI (legacy REST works), CPR/VUR/SVR (gated, paid). Tinglysning is not on Datafordeler — it lives in the Domstolsstyrelsen eTL system and requires OCES + tilslutningsaftale; use [tinglysning.dk](https://tinglysning.dk) for ad-hoc lookups with MitID.
@@ -59,7 +59,7 @@ security add-generic-password -s "dafcli" -a "DAF_API_KEY" -w '<your-key>' -U
 ## Usage
 
 ```sh
-# Address → matrikel + ejerlav (DAWA, no auth)
+# Address → UUID + coordinates (no auth), matrikel + ejerlav + BFE (API key)
 dafcli adresse "Novo Allé 1, 2880 Bagsværd"
 
 # Parcel by matrikelnummer (narrow with --ejerlav)
@@ -82,6 +82,10 @@ dafcli probe Jordstykke matrikelnummer ejerlavskode bfeNummer status
 dafcli jordstykke 2hq --ejerlav 12751 --json
 ```
 
+## Address lookup
+
+DAWA closed permanently on 1 October 2026. `dafcli` now uses its replacement, [Adressevælger](https://adressevaelger.dk), whose search is fuzzy: it can return other streets, and it ignores a town given without a postcode. `dafcli` therefore only accepts a hit that fits the text. If the text fits no address or several, the command exits with an error and lists the candidates. Include the postcode to avoid that.
+
 ## Datafordeler GraphQL quirks worth knowing
 
 Empirically verified — the docs are vague:
@@ -92,15 +96,21 @@ Empirically verified — the docs are vague:
 - **Filtering uses HotChocolate `where:`** — `where: { fieldName: { eq: "value" } }`. Operators: `eq, neq, in, nin, contains, startsWith, gt, gte, lt, lte`.
 - **Schema introspection is blocked** (`HC0046`). Use `dafcli probe` instead.
 - **Field naming is unforgiving**: `id_lokalId` (capital L), `matrikelnummer` (full word, lowercase). Many obvious guesses (`bfeNummer`, `ejerlav`, `samletFastEjendom`) don't exist.
+- **Versions are retired in place**, register by register (`/MAT/v1` → 404 with an empty body). `dafcli` tries the next version on a 404.
 - **Danish chars in field names** (`byg026Opførelsesår`) trigger `HC0011` unless Unicode-escaped; v1 omits them.
 
 ## Cross-register navigation
 
 ```
-DAWA adresse text  →  adgangsadresseUUID  +  matrikelnummer  +  ejerlavskode
+Adressevælger text  →  adgangsadresseUUID  (= DAR Husnummer.id_lokalId)
                                     │
                                     ▼
-                       MAT_Jordstykke (where matrikelnummer eq …)
+                       DAR_Husnummer.jordstykke
+                                    │
+                                    ▼
+                       MAT_Jordstykke (where id_lokalId eq …)
+                                    │
+                                    ├─ matrikelnummer + ejerlavLokalId → MAT_Ejerlav (kode, navn)
                                     │
                                     └─ samletFastEjendomLokalId  =  BFE-nummer
                                                   │
@@ -110,7 +120,7 @@ DAWA adresse text  →  adgangsadresseUUID  +  matrikelnummer  +  ejerlavskode
                                                   └─→ EJF (gated)
                                                   └─→ Tinglysning (separate stack)
 
-DAWA adgangsadresseUUID  →  BBR_Bygning (where husnummer eq UUID)
+adgangsadresseUUID  →  BBR_Bygning (where husnummer eq UUID)
                                        │
                                        └─ bygningsnummer + anvendelse + BFE-relation
 ```
@@ -127,7 +137,7 @@ security add-generic-password -s "dafcli" -a "DAF_API_KEY" -w '<new-key>' -U
 
 ## Acknowledgements
 
-`dafcli` accesses data published via the [Datafordeler](https://datafordeler.dk) platform (operated by [Klimadatastyrelsen](https://klimadatastyrelsen.dk)) and via [DAWA](https://dawa.aws.dk) (Danmarks Adressers Web API, also Klimadatastyrelsen). The individual registers are owned by:
+`dafcli` accesses data published via the [Datafordeler](https://datafordeler.dk) platform (operated by [Klimadatastyrelsen](https://klimadatastyrelsen.dk)) and via [Adressevælger](https://adressevaelger.dk) (also Klimadatastyrelsen). The individual registers are owned by:
 
 - **MAT** (Matriklen) — [Geodatastyrelsen](https://gst.dk)
 - **BBR** (Bygnings- og Boligregistret) — [Vurderingsstyrelsen](https://vurderingsportalen.dk) in collaboration with the Danish municipalities

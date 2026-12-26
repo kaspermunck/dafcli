@@ -19,10 +19,10 @@ var bygningCmd = &cobra.Command{
 	Use:   "bygning",
 	Short: "Look up BBR buildings",
 	Long: `Returns BBR_Bygning records. Currently supports lookup by --husnummer
-(an access-address UUID, e.g. from DAWA's adgangsadresseid).`,
+(an access-address UUID, as printed by dafcli adresse).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if bygningHusnummer == "" {
-			return fmt.Errorf("--husnummer is required (DAR Husnummer.id_lokalId / DAWA adgangsadresseid)")
+			return fmt.Errorf("--husnummer is required (DAR Husnummer.id_lokalId, as printed by dafcli adresse)")
 		}
 		client, err := daf.NewClientFromEnv()
 		if err != nil {
@@ -47,7 +47,7 @@ var bygningCmd = &cobra.Command{
 }
 
 func init() {
-	bygningCmd.Flags().StringVar(&bygningHusnummer, "husnummer", "", "access-address UUID (DAWA adgangsadresseid)")
+	bygningCmd.Flags().StringVar(&bygningHusnummer, "husnummer", "", "access-address UUID (from dafcli adresse)")
 	bygningCmd.Flags().IntVar(&bygningLimit, "limit", 20, "max buildings to return")
 	bygningCmd.Flags().BoolVar(&bygningJSON, "json", false, "print parsed result as JSON")
 	bygningCmd.Flags().BoolVar(&bygningEnvelope, "envelope", false, "emit the shared envelope (Kind=Bygning)")

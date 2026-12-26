@@ -3,7 +3,7 @@ name: daf
 description: >
   Query the Danish state's grunddata distribution platform — Datafordeler —
   via the `dafcli` binary. Wraps MAT (Matriklen / cadastre), BBR (buildings),
-  DAR/DAWA (addresses), and DAGI (administrative geography); EJF is gated
+  DAR/Adressevælger (addresses), and DAGI (administrative geography); EJF is gated
   pending Klimadatastyrelsen approval. Trigger when the user asks about a
   Danish address, parcel, building, BFE, matrikelnummer, ejerlav, or property
   context. Examples: "find matrikel for Vesterbrogade 1, København", "what
@@ -24,8 +24,8 @@ the results in Danish.
 ## Prerequisites
 
 - `dafcli` on PATH (`brew install kaspermunck/tap/dafcli`, or `go build -o dafcli .` in a checkout).
-- `DATAFORDELER_API_KEY` env var, or the macOS Keychain entry
-  service `datafordeler` / account `DATAFORDELER_API_KEY`. `dafcli` reads
+- `DAF_API_KEY` env var, or the macOS Keychain entry
+  service `dafcli` / account `DAF_API_KEY`. `dafcli` reads
   the env var first and falls back to keychain automatically.
 
 If the binary is missing, tell the user to build it. **Never accept a pasted
@@ -35,11 +35,11 @@ API key in chat** — secrets stay in keychain / shell rc.
 
 | Subcommand | What |
 |---|---|
-| `dafcli adresse <text>` | DAWA address resolution (no auth). Returns `adgangsadresseUUID`, matrikel, ejerlav, kommunekode, coords. The join-key starting point for everything else. |
+| `dafcli adresse <text>` | Address resolution. Returns `adgangsadresseUUID`, kommunekode and coords (lon/lat and EPSG:25832) without auth, plus matrikel, ejerlav and BFE with the API key. Include the postcode. The join-key starting point for everything else. |
 | `dafcli jordstykke <matrikelnummer> [--ejerlav <kode>]` | MAT_Jordstykke lookup. Returns `id_lokalId`, `registreretAreal`, status, and crucially `samletFastEjendomLokalId` — the BFE-nummer. |
 | `dafcli sfe <bfe-nummer>` | MAT_SamletFastEjendom by BFE. Confirms the SFE exists and is in status `Gældende`. |
 | `dafcli bygning --husnummer <UUID>` | BBR_Bygning by access-address UUID. Returns bygningsnummer + anvendelseskode + label. |
-| `dafcli inspect <address>` | One-shot DAWA → MAT → BBR chain. The default "tell me everything about this address" path. |
+| `dafcli inspect <address>` | One-shot adresse → MAT → BBR chain. The default "tell me everything about this address" path. |
 | `dafcli probe <Type> <field>... [--register MAT\|BBR\|...]` | Schema discovery. Datafordeler blocks GraphQL introspection; this probe submits a wide selection and reports which fields the server accepts. Use when extending the binary to new types. |
 
 All subcommands accept `--json` for structured output. `dafcli adresse` also
@@ -79,13 +79,18 @@ has `--raw`.
   explicit "ejer/pant ikke tilgængelig" footnote.
 - Don't dump raw GraphQL JSON. The binary's plain output is already user-
   ready; only fall back to `--json` when the user explicitly asks.
-- Cite "Klimadatastyrelsen / Datafordeler" (or "DAWA") so the user can
+- Cite "Klimadatastyrelsen / Datafordeler" (or "Adressevælger") so the user can
   trace back.
 
 ## Error recovery
 
-- **`DATAFORDELER_API_KEY must be set`** — tell user to set the env var or
+- **`DAF_API_KEY must be set`** — tell user to set the env var or
   add the keychain entry. Never paste the key into chat.
+- **`Candidates:` followed by an error** — the text fits no address or several.
+  The candidates are suggestions, not answers. Retry with the exact title of the
+  one the user means, including postcode; ask the user if you cannot tell.
+- **`warning: … lookup failed`** (also `warnings` in JSON) — that register did
+  not answer. Say so; do not present it as "no parcel" or "no buildings".
 - **HTTP 401** — API key rejected. Verify the IT-system's tjeneste
   subscription in `portal.datafordeler.dk` → Administration → IT-system.
 - **`graphql error [DAF-GQL-0009]`** — missing bitemporal arg. Shouldn't
@@ -113,6 +118,6 @@ When the user asks for a Datafordeler field the binary doesn't yet expose:
 
 ## Cite sources
 
-For grunddata results, cite "Klimadatastyrelsen / Datafordeler". For DAWA
-results, cite "DAWA / Styrelsen for Dataforsyning". Open license — attribution
+For grunddata results, cite "Klimadatastyrelsen / Datafordeler". For
+address results, cite "Adressevælger / Klimadatastyrelsen". Open license — attribution
 is polite, not required.

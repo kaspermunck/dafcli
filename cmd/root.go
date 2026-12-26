@@ -13,10 +13,12 @@ var rootCmd = &cobra.Command{
 modern GraphQL stack (graphql.datafordeler.dk).
 
 Subcommands wrap MAT (Matriklen2), BBR (buildings), and the unauthenticated
-DAWA address service. EJF, DAGI, and full DAR coverage to follow.
+Adressevælger address search. EJF, DAGI, and full DAR coverage to follow.
 
 Auth: set DAF_API_KEY in the environment, or store it in macOS
 Keychain as service "dafcli" / account "DAF_API_KEY".`,
+	// Past argument parsing, a failure is not a usage mistake.
+	PersistentPreRun: func(cmd *cobra.Command, args []string) { cmd.SilenceUsage = true },
 }
 
 // SetVersion wires the release version injected at build time

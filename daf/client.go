@@ -1,28 +1,31 @@
 // Package daf is the client library for Datafordeler — Klimadatastyrelsen's
 // distribution platform for Danish grunddata. It targets the modern GraphQL
 // stack (in prod since November 2025) at graphql.datafordeler.dk and the
-// unauthenticated DAWA fallback at api.dataforsyningen.dk.
+// unauthenticated address search at adressevaelger.dk.
 package daf
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
 )
 
-const graphqlBase = "https://graphql.datafordeler.dk"
+var graphqlBase = "https://graphql.datafordeler.dk"
 
-// graphqlAPIVersion is the path segment following the register name, as in
-// /MAT/v2. Datafordeler retires versions in place: v1 stopped serving in
-// September 2026 and now answers 404 with an empty body — a shape that reads
-// as success unless QueryRaw rejects it explicitly.
-const graphqlAPIVersion = "v2"
+// graphqlAPIVersions are the path segments that may follow the register name,
+// as in /MAT/v2. Datafordeler retires versions in place, register by register:
+// v1 stopped serving in September 2026 and now answers 404 with an empty body.
+// QueryRaw moves on to the next version on a 404, so a retirement does not
+// take the CLI down.
+var graphqlAPIVersions = []string{"v2", "v3", "v4"}
 
 // Client holds the API key for authenticated GraphQL calls.
 //
@@ -79,8 +82,21 @@ type GraphQLError struct {
 // include the full URL (including the apiKey query parameter) in transport
 // errors, so we wrap the request and scrub error strings before propagating.
 func (c *Client) QueryRaw(register, query string) ([]byte, error) {
-	endpoint := fmt.Sprintf("%s/%s/%s?apiKey=%s", graphqlBase, register, graphqlAPIVersion, c.apiKey)
-	safeURL := fmt.Sprintf("%s/%s/%s", graphqlBase, register, graphqlAPIVersion)
+	for _, version := range graphqlAPIVersions {
+		raw, err := c.queryVersion(register, version, query)
+		if !errors.Is(err, errVersionNotFound) {
+			return raw, err
+		}
+	}
+	return nil, fmt.Errorf("HTTP 404 from %s/%s for all of %s — unknown register, or Datafordeler has moved to a newer version",
+		graphqlBase, register, strings.Join(graphqlAPIVersions, ", "))
+}
+
+var errVersionNotFound = errors.New("endpoint version not found")
+
+func (c *Client) queryVersion(register, version, query string) ([]byte, error) {
+	safeURL := fmt.Sprintf("%s/%s/%s", graphqlBase, register, version)
+	endpoint := safeURL + "?apiKey=" + url.QueryEscape(c.apiKey)
 	body, _ := json.Marshal(map[string]any{"query": query})
 	req, err := http.NewRequest("POST", endpoint, bytes.NewReader(body))
 	if err != nil {
@@ -107,7 +123,7 @@ func (c *Client) QueryRaw(register, query string) ([]byte, error) {
 	case resp.StatusCode == http.StatusUnauthorized:
 		return raw, fmt.Errorf("HTTP 401 from %s — API key rejected. Verify the IT-system in portal.datafordeler.dk has the right tjenester subscribed", safeURL)
 	case resp.StatusCode == http.StatusNotFound:
-		return raw, fmt.Errorf("HTTP 404 from %s — endpoint not found. Datafordeler retires GraphQL versions in place; check whether a version newer than %s is published", safeURL, graphqlAPIVersion)
+		return raw, errVersionNotFound
 	case resp.StatusCode >= 500:
 		return raw, fmt.Errorf("HTTP %d from %s", resp.StatusCode, safeURL)
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
@@ -125,7 +141,8 @@ func (c *Client) scrubError(err error) string {
 	if err == nil {
 		return ""
 	}
-	return strings.ReplaceAll(err.Error(), c.apiKey, "<REDACTED>")
+	s := strings.ReplaceAll(err.Error(), url.QueryEscape(c.apiKey), "<REDACTED>")
+	return strings.ReplaceAll(s, c.apiKey, "<REDACTED>")
 }
 
 // decodeGraphQL unmarshals the GraphQL envelope and returns errors as a Go

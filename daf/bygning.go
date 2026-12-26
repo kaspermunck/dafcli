@@ -23,7 +23,7 @@ type bygningData struct {
 }
 
 // BygningerByHusnummer returns all buildings registered against an access-
-// address UUID (DAR Husnummer.id_lokalId, same as DAWA's adgangsadresseid).
+// address UUID (DAR Husnummer.id_lokalId, as returned by FindAdresse).
 func (c *Client) BygningerByHusnummer(husnummerUUID string, limit int) ([]Bygning, error) {
 	if limit <= 0 {
 		limit = 20
