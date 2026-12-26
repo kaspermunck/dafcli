@@ -29,7 +29,7 @@ type jordstykkeData struct {
 }
 
 // Jordstykker looks up parcels by matrikelnummer, optionally narrowed by
-// ejerlavLokalId (use the integer ejerlavskode from DAWA as a string).
+// ejerlavLokalId (use the integer ejerlavskode as a string).
 // Returns up to `limit` matches at the current point in time.
 func (c *Client) Jordstykker(matrikelnummer, ejerlavLokalId string, limit int) ([]Jordstykke, error) {
 	if limit <= 0 {

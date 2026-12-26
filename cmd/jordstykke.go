@@ -21,7 +21,7 @@ var jordstykkeCmd = &cobra.Command{
 	Short: "Look up cadastral parcels (MAT_Jordstykke)",
 	Long: `Queries Datafordeler MAT for parcels matching the given matrikelnummer.
 Use --ejerlav to narrow when the same matrikelnummer occurs in multiple
-ejerlav. The ejerlav value is the integer kode from DAWA (e.g. 2006351).`,
+ejerlav. The ejerlav value is the integer ejerlavskode (e.g. 2006351).`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		client, err := daf.NewClientFromEnv()
@@ -47,7 +47,7 @@ ejerlav. The ejerlav value is the integer kode from DAWA (e.g. 2006351).`,
 }
 
 func init() {
-	jordstykkeCmd.Flags().StringVar(&jordstykkeEjerlav, "ejerlav", "", "narrow by ejerlavLokalId (integer kode from DAWA, as string)")
+	jordstykkeCmd.Flags().StringVar(&jordstykkeEjerlav, "ejerlav", "", "narrow by ejerlavLokalId (integer ejerlavskode)")
 	jordstykkeCmd.Flags().IntVar(&jordstykkeLimit, "limit", 10, "max results")
 	jordstykkeCmd.Flags().BoolVar(&jordstykkeJSON, "json", false, "print parsed result as JSON")
 	jordstykkeCmd.Flags().BoolVar(&jordstykkeEnvelope, "envelope", false, "emit the shared envelope (Kind=Jordstykke)")

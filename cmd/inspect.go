@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/kaspermunck/dafcli/daf"
 	"github.com/spf13/cobra"
@@ -16,50 +17,45 @@ var (
 
 var inspectCmd = &cobra.Command{
 	Use:   "inspect <address>",
-	Short: "End-to-end DAWA → MAT → BBR chain for a Danish address",
-	Long: `Resolves an address via DAWA, looks up its parcel in MAT (with BFE),
-and lists the buildings on the access-address from BBR. The one-shot path for
-"tell me what you can see about this address."`,
+	Short: "End-to-end address → MAT → BBR chain for a Danish address",
+	Long: `Resolves an address, looks up its parcel in MAT (with BFE), and lists the
+buildings on the access-address from BBR. The one-shot path for "tell me what
+you can see about this address."
+
+If one register fails, the rest is still returned. The failure is printed as a
+warning and listed under "warnings" in JSON output.`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		query := args[0]
-		for _, a := range args[1:] {
-			query += " " + a
-		}
-
-		hits, err := daf.DawaSearch(query, 5)
-		if err != nil {
-			return err
-		}
-		if len(hits) == 0 {
-			return fmt.Errorf("no DAWA matches for %q", query)
-		}
-		full, err := daf.DawaAdgangsadresseDetails(hits[0].AdgangsadresseID)
-		if err != nil {
-			return err
-		}
-
 		client, err := daf.NewClientFromEnv()
 		if err != nil {
 			return err
 		}
-
-		ejerlavLokalId := strconv.Itoa(full.Jordstykke.Ejerlav.Kode)
-		jordstykker, err := client.Jordstykker(full.Jordstykke.Matrikelnr, ejerlavLokalId, 5)
+		a, err := findAdresse(cmd.ErrOrStderr(), strings.Join(args, " "), 10)
 		if err != nil {
 			return err
 		}
 
-		bygninger, err := client.BygningerByHusnummer(full.ID, 20)
-		if err != nil {
-			// Buildings query failure is non-fatal — log and continue.
-			fmt.Fprintf(os.Stderr, "warning: BBR lookup failed: %v\n", err)
+		var warnings []string
+		var jordstykker []daf.Jordstykke
+		err = client.AddJordstykke(a)
+		if err == nil {
+			j := a.Jordstykke
+			jordstykker, err = client.Jordstykker(j.Matrikelnr, strconv.Itoa(j.Ejerlav.Kode), 5)
 		}
+		if err != nil {
+			warnings = append(warnings, "matrikel lookup failed: "+err.Error())
+		}
+		bygninger, bbrErr := client.BygningerByHusnummer(a.ID, 20)
+		if bbrErr != nil {
+			warnings = append(warnings, "BBR lookup failed: "+bbrErr.Error())
+		}
+		printWarnings(cmd.ErrOrStderr(), warnings)
 
 		payload := map[string]any{
-			"adresse":     full,
+			"adresse":     a,
 			"jordstykker": jordstykker,
 			"bygninger":   bygninger,
+			"warnings":    nonNil(warnings),
 		}
 		if inspectEnvelope {
 			return encodeJSON(daf.Wrap("AddressInspection", payload))
@@ -68,7 +64,7 @@ and lists the buildings on the access-address from BBR. The one-shot path for
 			return encodeJSON(payload)
 		}
 
-		printInspect(full, jordstykker, bygninger)
+		printInspect(a, jordstykker, bygninger, bbrErr != nil)
 		return nil
 	},
 }
@@ -79,11 +75,15 @@ func init() {
 	rootCmd.AddCommand(inspectCmd)
 }
 
-func printInspect(a *daf.DawaAdgangsadresse, js []daf.Jordstykke, bs []daf.Bygning) {
+func printInspect(a *daf.Adresse, js []daf.Jordstykke, bs []daf.Bygning, bbrFailed bool) {
 	w := os.Stdout
 	fmt.Fprintf(w, "Adresse: %s\n", a.Adressebetegnelse)
 	fmt.Fprintf(w, "  adgangsadresseUUID: %s\n", a.ID)
-	fmt.Fprintf(w, "  matrikelnr / ejerlav: %s, %s (%d)\n", a.Jordstykke.Matrikelnr, a.Jordstykke.Ejerlav.Navn, a.Jordstykke.Ejerlav.Kode)
+	if j := a.Jordstykke; j != nil {
+		fmt.Fprintf(w, "  matrikelnr / ejerlav: %s, %s (%d)\n", j.Matrikelnr, j.Ejerlav.Navn, j.Ejerlav.Kode)
+	} else {
+		fmt.Fprintln(w, "  matrikelnr / ejerlav: opslag fejlede")
+	}
 
 	if len(js) > 0 {
 		fmt.Fprintln(w, "\nMAT_Jordstykke")
@@ -92,7 +92,11 @@ func printInspect(a *daf.DawaAdgangsadresse, js []daf.Jordstykke, bs []daf.Bygni
 		}
 	}
 
-	fmt.Fprintf(w, "\nBBR_Bygning — %d stk.\n", len(bs))
+	if bbrFailed {
+		fmt.Fprintln(w, "\nBBR_Bygning — opslag fejlede")
+	} else {
+		fmt.Fprintf(w, "\nBBR_Bygning — %d stk.\n", len(bs))
+	}
 	for _, b := range bs {
 		anvLabel := daf.BBRAnvendelseLabel(b.Anvendelse)
 		anv := b.Anvendelse
