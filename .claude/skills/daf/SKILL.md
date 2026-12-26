@@ -38,7 +38,7 @@ API key in chat** — secrets stay in keychain / shell rc.
 | `dafcli adresse <text>` | Address resolution. Returns `adgangsadresseUUID`, kommunekode and coords (lon/lat and EPSG:25832) without auth, plus matrikel, ejerlav and BFE with the API key. Include the postcode. The join-key starting point for everything else. |
 | `dafcli jordstykke <matrikelnummer> [--ejerlav <kode>]` | MAT_Jordstykke lookup. Returns `id_lokalId`, `registreretAreal`, status, and crucially `samletFastEjendomLokalId` — the BFE-nummer. |
 | `dafcli sfe <bfe-nummer>` | MAT_SamletFastEjendom by BFE. Confirms the SFE exists and is in status `Gældende`. |
-| `dafcli bygning --husnummer <UUID>` | BBR_Bygning by access-address UUID. Returns bygningsnummer + anvendelseskode + label. |
+| `dafcli bygning --husnummer <UUID>` | BBR_Bygning by access-address UUID. Returns bygningsnummer, anvendelse and status, with labels. |
 | `dafcli inspect <address>` | One-shot adresse → MAT → BBR chain. The default "tell me everything about this address" path. |
 | `dafcli probe <Type> <field>... [--register MAT\|BBR\|...]` | Schema discovery. Datafordeler blocks GraphQL introspection; this probe submits a wide selection and reports which fields the server accepts. Use when extending the binary to new types. |
 
@@ -72,8 +72,12 @@ has `--raw`.
 ## Output discipline
 
 - Render all chat output in Danish.
-- For BBR anvendelseskoder, the binary already resolves to Danish labels
-  (e.g. `321 (Bygning til kontor)`) — relay verbatim.
+- The binary resolves BBR anvendelse and status codes to Danish labels, e.g.
+  `321 (Bygning til kontor)` and `6 (Opført)`. In JSON they are
+  `anvendelseTekst` and `statusTekst`. Relay them verbatim. If a code has no
+  label, give the code and say that its meaning is unknown; never guess.
+- A building with status `10 (Historisk)` is not a current building. Keep it out
+  of building counts, and do not say why it is historical: BBR does not tell.
 - For an "inspect" result, summarize in Danish with the address as headline,
   then matrikel/BFE/areal, building count + primary anvendelse, and an
   explicit "ejer/pant ikke tilgængelig" footnote.

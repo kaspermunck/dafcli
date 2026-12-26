@@ -58,15 +58,10 @@ func printBygninger(nodes []daf.Bygning) {
 	w := os.Stdout
 	fmt.Fprintf(w, "Bygninger på husnummer %s — %d stk.\n", nodes[0].Husnummer, len(nodes))
 	for _, b := range nodes {
-		anvLabel := daf.BBRAnvendelseLabel(b.Anvendelse)
-		anv := b.Anvendelse
-		if anvLabel != "" {
-			anv = fmt.Sprintf("%s (%s)", b.Anvendelse, anvLabel)
-		}
 		fmt.Fprintln(w)
 		fmt.Fprintf(w, "  bygningsnummer:    %d\n", b.Bygningsnummer)
 		fmt.Fprintf(w, "  id_lokalId:        %s\n", b.IDLokalId)
-		fmt.Fprintf(w, "  anvendelse:        %s\n", anv)
-		fmt.Fprintf(w, "  status:            %s\n", b.Status)
+		fmt.Fprintf(w, "  anvendelse:        %s\n", daf.WithLabel(b.Anvendelse, b.AnvendelseTekst))
+		fmt.Fprintf(w, "  status:            %s\n", daf.WithLabel(b.Status, b.StatusTekst))
 	}
 }
