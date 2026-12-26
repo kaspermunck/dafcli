@@ -8,7 +8,7 @@ CLI for [Datafordeler](https://datafordeler.dk) — Klimadatastyrelsens distribu
 |---|---|---|
 | **Adressevælger** (open) + **DAR** | `dafcli adresse` | Adresse-tekst → adgangsadresseUUID + koordinater (no auth) + matrikel, ejerlav, BFE (API key) |
 | **MAT** (Matriklen2) | `dafcli jordstykke`, `dafcli sfe` | Parcel by matrikelnummer; SFE/BFE lookup |
-| **BBR** | `dafcli bygning` | Buildings by access-address UUID |
+| **BBR** | `dafcli bygning` | Buildings by access-address UUID, with use, status and areas |
 | (all) | `dafcli inspect` | Adresse → MAT → BBR chain in one shot |
 | (all) | `dafcli probe` | Schema discovery — bypasses Datafordeler's introspection block |
 
@@ -97,7 +97,7 @@ Empirically verified — the docs are vague:
 - **Schema introspection is blocked** (`HC0046`). Use `dafcli probe` instead.
 - **Field naming is unforgiving**: `id_lokalId` (capital L), `matrikelnummer` (full word, lowercase). Many obvious guesses (`bfeNummer`, `ejerlav`, `samletFastEjendom`) don't exist.
 - **Versions are retired in place**, register by register (`/MAT/v1` → 404 with an empty body). `dafcli` tries the next version on a 404.
-- **Danish chars in field names** (`byg026Opførelsesår`) trigger `HC0011` unless Unicode-escaped; v1 omits them.
+- **Danish chars in field names** (`byg026Opførelsesår`) trigger `HC0011`. The schema spells them out instead: `byg026Opfoerelsesaar`.
 
 ## Cross-register navigation
 
@@ -122,7 +122,7 @@ Adressevælger text  →  adgangsadresseUUID  (= DAR Husnummer.id_lokalId)
 
 adgangsadresseUUID  →  BBR_Bygning (where husnummer eq UUID)
                                        │
-                                       └─ bygningsnummer + anvendelse + BFE-relation
+                                       └─ bygningsnummer + anvendelse + status + arealer
 ```
 
 ## Security note

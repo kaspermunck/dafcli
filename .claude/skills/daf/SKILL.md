@@ -38,7 +38,7 @@ API key in chat** — secrets stay in keychain / shell rc.
 | `dafcli adresse <text>` | Address resolution. Returns `adgangsadresseUUID`, kommunekode and coords (lon/lat and EPSG:25832) without auth, plus matrikel, ejerlav and BFE with the API key. Include the postcode. The join-key starting point for everything else. |
 | `dafcli jordstykke <matrikelnummer> [--ejerlav <kode>]` | MAT_Jordstykke lookup. Returns `id_lokalId`, `registreretAreal`, status, and crucially `samletFastEjendomLokalId` — the BFE-nummer. |
 | `dafcli sfe <bfe-nummer>` | MAT_SamletFastEjendom by BFE. Confirms the SFE exists and is in status `Gældende`. |
-| `dafcli bygning --husnummer <UUID>` | BBR_Bygning by access-address UUID. Returns bygningsnummer, anvendelse and status, with labels. |
+| `dafcli bygning --husnummer <UUID>` | BBR_Bygning by access-address UUID. Returns bygningsnummer, anvendelse and status with labels, and the registered areas in m². |
 | `dafcli inspect <address>` | One-shot adresse → MAT → BBR chain. The default "tell me everything about this address" path. |
 | `dafcli probe <Type> <field>... [--register MAT\|BBR\|...]` | Schema discovery. Datafordeler blocks GraphQL introspection; this probe submits a wide selection and reports which fields the server accepts. Use when extending the binary to new types. |
 
@@ -78,6 +78,17 @@ has `--raw`.
   label, give the code and say that its meaning is unknown; never guess.
 - A building with status `10 (Historisk)` is not a current building. Keep it out
   of building counts, and do not say why it is historical: BBR does not tell.
+- Each building area is printed with what it covers and its BBR field, e.g.
+  `bebygget areal: 120 m² (…) [byg041BebyggetAreal]`. Name the area you use. The
+  areas overlap, so never add different ones for the same building together.
+- An area that is not printed (`null` in JSON) is blank in BBR. Say that it is
+  not registered; do not report it as 0.
+- For how built-up a plot is, bebygget areal (byg041) of the current buildings
+  against the parcel's area gives the share of the ground that is covered. That
+  is not the legal `bebyggelsesprocent`, which is based on floor area with its
+  own rules for basements, attics and garages; do not call it that. `bygning`
+  and `inspect` only see buildings on one address and stop at 20 (`bygning`
+  takes `--limit`), so say that the plot may hold more.
 - For an "inspect" result, summarize in Danish with the address as headline,
   then matrikel/BFE/areal, building count + primary anvendelse, and an
   explicit "ejer/pant ikke tilgængelig" footnote.

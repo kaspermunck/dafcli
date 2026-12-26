@@ -100,6 +100,7 @@ func printInspect(a *daf.Adresse, js []daf.Jordstykke, bs []daf.Bygning, bbrFail
 	for _, b := range bs {
 		fmt.Fprintf(w, "  - bygning %d, anvendelse %s, status %s\n", b.Bygningsnummer,
 			daf.WithLabel(b.Anvendelse, b.AnvendelseTekst), daf.WithLabel(b.Status, b.StatusTekst))
+		printArealer(w, b)
 	}
 
 	fmt.Fprintln(w, "\nEjer + pant: ikke tilgængelig — EJF kræver godkendelse, Tinglysning kører separat.")
