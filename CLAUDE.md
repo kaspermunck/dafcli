@@ -43,7 +43,8 @@ are vague.
 - **Filtering**: HotChocolate `where: { field: { eq: "value" } }`. Operators: `eq, neq, in, nin, contains, startsWith, gt, gte, lt, lte`.
 - **Schema introspection blocked** (`HC0046`) — use `dafcli probe` to discover field names.
 - **Field naming**: `id_lokalId` (capital L), `matrikelnummer` (full word). Many obvious guesses (`bfeNummer`, `ejerlav`, `samletFastEjendom`) don't exist on Jordstykke.
-- **Danish chars in field names** (ø/å/æ) trigger `HC0011` unless Unicode-escaped — v1 omits them.
+- **Danish chars in field names** (ø/å/æ) trigger `HC0011`. The schema spells them out instead: `byg049ArealAfOverdaekketAreal`.
+- **One unknown field fails the whole query.** Check a new field with `dafcli probe` before adding it.
 - **Error messages MUST scrub the API key**: Go's `net/http` embeds the request URL in transport errors, leaking `?apiKey=…` into logs. See `daf.Client.scrubError`.
 
 ## Cross-register navigation

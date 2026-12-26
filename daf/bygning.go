@@ -4,16 +4,27 @@ import "fmt"
 
 // Bygning is a single BBR_Bygning node.
 //
-// Field names with Danish characters (ø, å, æ) trigger HotChocolate parse
-// errors (HC0011) on this Datafordeler stack — fields like
-// byg026Opførelsesår and byg041BebyggetAreal are omitted from v1. Re-add
-// once the encoding is sorted.
+// The areas are in m². They are pointers because BBR leaves many of them
+// blank, and a blank is not the same as 0. Arealer explains each one.
 type Bygning struct {
 	IDLokalId      string `json:"id_lokalId"`
 	Status         string `json:"status"`
 	Bygningsnummer int    `json:"byg007Bygningsnummer"`
 	Anvendelse     string `json:"byg021BygningensAnvendelse"`
 	Husnummer      string `json:"husnummer"`
+
+	SamletBygningsareal   *int `json:"byg038SamletBygningsareal"`
+	SamletBoligareal      *int `json:"byg039BygningensSamledeBoligAreal"`
+	SamletErhvervsareal   *int `json:"byg040BygningensSamledeErhvervsAreal"`
+	BebyggetAreal         *int `json:"byg041BebyggetAreal"`
+	IndbyggetGarage       *int `json:"byg042ArealIndbyggetGarage"`
+	IndbyggetCarport      *int `json:"byg043ArealIndbyggetCarport"`
+	IndbyggetUdhus        *int `json:"byg044ArealIndbyggetUdhus"`
+	IndbyggetUdestue      *int `json:"byg045ArealIndbyggetUdestueEllerLign"`
+	LukkedeOverdaekninger *int `json:"byg046SamletArealAfLukkedeOverdaekningerPaaBygningen"`
+	Affaldsrum            *int `json:"byg047ArealAfAffaldsrumITerraenniveau"`
+	AndetAreal            *int `json:"byg048AndetAreal"`
+	OverdaekketAreal      *int `json:"byg049ArealAfOverdaekketAreal"`
 
 	// Labels for the codes above, filled in here. Empty for unknown codes.
 	StatusTekst     string `json:"statusTekst,omitempty"`
@@ -26,6 +37,27 @@ type bygningData struct {
 	} `json:"BBR_Bygning"`
 }
 
+// One field the register does not know makes the whole query fail.
+const bygningFields = `
+	id_lokalId
+	status
+	byg007Bygningsnummer
+	byg021BygningensAnvendelse
+	husnummer
+	byg038SamletBygningsareal
+	byg039BygningensSamledeBoligAreal
+	byg040BygningensSamledeErhvervsAreal
+	byg041BebyggetAreal
+	byg042ArealIndbyggetGarage
+	byg043ArealIndbyggetCarport
+	byg044ArealIndbyggetUdhus
+	byg045ArealIndbyggetUdestueEllerLign
+	byg046SamletArealAfLukkedeOverdaekningerPaaBygningen
+	byg047ArealAfAffaldsrumITerraenniveau
+	byg048AndetAreal
+	byg049ArealAfOverdaekketAreal
+`
+
 // BygningerByHusnummer returns all buildings registered against an access-
 // address UUID (DAR Husnummer.id_lokalId, as returned by FindAdresse).
 func (c *Client) BygningerByHusnummer(husnummerUUID string, limit int) ([]Bygning, error) {
@@ -35,15 +67,9 @@ func (c *Client) BygningerByHusnummer(husnummerUUID string, limit int) ([]Bygnin
 	ts := NowTimestamp()
 	query := fmt.Sprintf(`{
 		BBR_Bygning(registreringstid:%q, virkningstid:%q, where:{husnummer:{eq:%q}}, first:%d) {
-			nodes {
-				id_lokalId
-				status
-				byg007Bygningsnummer
-				byg021BygningensAnvendelse
-				husnummer
-			}
+			nodes {%s}
 		}
-	}`, ts, ts, husnummerUUID, limit)
+	}`, ts, ts, husnummerUUID, limit, bygningFields)
 
 	raw, err := c.QueryRaw("BBR", query)
 	if err != nil {
@@ -59,6 +85,45 @@ func (c *Client) BygningerByHusnummer(husnummerUUID string, limit int) ([]Bygnin
 		nodes[i].AnvendelseTekst = bbrAnvendelse[nodes[i].Anvendelse]
 	}
 	return nodes, nil
+}
+
+// Areal is one registered building area with its meaning and source field.
+type Areal struct {
+	Navn    string // BBR's name for the area
+	Daekker string // what the area covers
+	Felt    string // BBR_Bygning field it comes from
+	M2      int
+}
+
+// Arealer returns the areas BBR has registered for the building, and leaves
+// out the blank ones. They overlap, so they must not be added together.
+//
+// The definitions follow annex 1 of the BBR regulation (BEK 1010/2012) and
+// BBR's own instructions: https://instruks.bbr.dk/arealebygningsniveau/0/30
+func (b Bygning) Arealer() []Areal {
+	var out []Areal
+	for _, a := range []struct {
+		m2                  *int
+		navn, daekker, felt string
+	}{
+		{b.SamletBygningsareal, "samlet bygningsareal", "summen af etagernes arealer, uden kælder og tagetage", "byg038SamletBygningsareal"},
+		{b.SamletBoligareal, "samlet boligareal", "den del af bygningens areal, der bruges til beboelse", "byg039BygningensSamledeBoligAreal"},
+		{b.SamletErhvervsareal, "samlet erhvervsareal", "den del af bygningens areal, der bruges til erhverv", "byg040BygningensSamledeErhvervsAreal"},
+		{b.BebyggetAreal, "bebygget areal", "normalt stueetagens areal, uden åbne overdækninger", "byg041BebyggetAreal"},
+		{b.IndbyggetGarage, "indbygget garage", "inden for bygningens ydervægge, indgår i bebygget areal", "byg042ArealIndbyggetGarage"},
+		{b.IndbyggetCarport, "indbygget carport", "inden for bygningens ydervægge, indgår i bebygget areal", "byg043ArealIndbyggetCarport"},
+		{b.IndbyggetUdhus, "indbygget udhus", "inden for bygningens ydervægge, indgår i bebygget areal", "byg044ArealIndbyggetUdhus"},
+		{b.IndbyggetUdestue, "indbygget udestue eller lign.", "indgår i bebygget areal", "byg045ArealIndbyggetUdestueEllerLign"},
+		{b.LukkedeOverdaekninger, "lukkede overdækninger", "indgår i bebygget areal", "byg046SamletArealAfLukkedeOverdaekningerPaaBygningen"},
+		{b.Affaldsrum, "affaldsrum", "rum til affald i niveau med terrænet", "byg047ArealAfAffaldsrumITerraenniveau"},
+		{b.AndetAreal, "andet areal", "hverken bolig eller erhverv", "byg048AndetAreal"},
+		{b.OverdaekketAreal, "overdækket areal", "åbne overdækninger ved bygningen, indgår ikke i bebygget areal", "byg049ArealAfOverdaekketAreal"},
+	} {
+		if a.m2 != nil {
+			out = append(out, Areal{Navn: a.navn, Daekker: a.daekker, Felt: a.felt, M2: *a.m2})
+		}
+	}
+	return out
 }
 
 // bbrAnvendelse holds the BBR codes for a building's use, including the
